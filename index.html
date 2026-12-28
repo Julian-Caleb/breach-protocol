@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breach Protocol Solver</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080F1F;--card:#101C33;--line:#2B3E5D;--text:#F1F5FF;--muted:#AABAD3;--blue:#7EA7FF;--black:#040914;--mono:'JetBrains Mono',monospace;--head:'Space Grotesk',sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M21 24h6M24 21v6' stroke='%232B3E5D' opacity='.6'/%3E%3C/svg%3E");color:var(--text);font:14px/22px Inter,sans-serif;padding:36px 20px 64px}
+h1{font:700 60px/68px var(--head);text-align:center}
+.sub{text-align:center;color:var(--muted);font-size:18px;line-height:28px;margin:8px 0 36px}
+main{max-width:1248px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.col{display:grid;gap:20px;min-width:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;min-width:0}
+h2{font:600 24px/32px var(--head)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px}
+input,select,textarea,button{font:400 15px var(--mono);color:var(--text);background:var(--black);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button{cursor:pointer;background:none;border-color:var(--blue);color:var(--blue);font-family:Inter,sans-serif;font-weight:500}
+#solve{background:var(--blue);color:var(--bg);padding:8px 40px}
+#buffer{width:220px;appearance:none;padding-right:48px;background:var(--black) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23F1F5FF' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 20px center}
+#editor{position:relative;height:460px;margin-top:20px;background:var(--black);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#editor:focus-within{border-color:var(--blue)}
+textarea,#mirror{position:absolute;top:0;left:0;padding:20px 24px;font:400 18px/48px var(--mono);word-spacing:1.2em;white-space:pre;text-transform:uppercase;font-variant-ligatures:none}
+textarea{width:100%;height:100%;resize:none;border:0;background:transparent;color:transparent;caret-color:var(--text);outline:0}
+textarea::placeholder{color:var(--muted);text-transform:none;word-spacing:0;font-size:15px}
+#mirror{pointer-events:none;min-width:100%}
+#mirror .on{color:var(--blue);font-weight:500}
+#mirror svg{position:absolute;left:0;top:0;overflow:visible;stroke:var(--blue);stroke-width:2;opacity:.6}
+.seq [aria-label=Sequence]{text-transform:uppercase}.seq [aria-label=Sequence]::placeholder{text-transform:none}.seq{display:grid;grid-template-columns:1fr 88px 40px;gap:10px;margin-top:10px}
+.seq button{border:0;color:var(--muted);font-size:20px;padding:0}
+.labels{color:var(--muted);margin-top:16px;font-size:12px}
+.actions{margin-top:20px}
+#error{color:#FF9DAA;margin-top:12px}
+#result{border-color:var(--blue)}
+#path{display:flex;flex-wrap:wrap;gap:8px 28px;font:500 32px/44px var(--mono);margin:16px 0 20px}
+.outcome{display:grid;grid-template-columns:auto 1fr;gap:32px;border-top:1px solid var(--line);padding-top:16px}
+.label{color:var(--muted);font-size:13px}
+#reward{font:700 64px/72px var(--head);color:var(--blue)}
+#matches{border-left:1px solid var(--line);padding-left:32px;list-style:none}
+#matches li{display:flex;justify-content:space-between;gap:12px;font:15px/30px var(--mono)}
+[hidden]{display:none!important}
+@media(max-width:760px){
+ body{padding:28px 16px 40px}h1{font-size:36px;line-height:42px}.sub{font-size:15px;line-height:23px;margin-bottom:24px}
+ main{grid-template-columns:minmax(0,1fr);gap:16px}.col{display:contents}section{padding:16px}
+ #editor{height:340px}textarea,#mirror{padding:16px;font-size:16px;line-height:44px;word-spacing:.6em}#result{order:1}.buffer{flex-direction:column;align-items:stretch}#buffer{width:100%}
+ .outcome{gap:16px}#matches{padding-left:16px}#matches li{font-size:13px}#reward{font-size:52px}
+}
+</style></head><body>
+<h1>BREACH PROTOCOL</h1>
+<p class="sub">Load the code matrix, set your rewards, and find the highest-scoring path through the buffer.</p>
+<main>
+<div class="col">
+<section class="row buffer"><h2><label for="buffer">Buffer size</label></h2><select id="buffer"></select></section>
+<section><h2><label for="matrix">Code matrix</label></h2>
+<div id="editor"><div id="mirror" aria-hidden="true"></div>
+<textarea id="matrix" wrap="off" spellcheck="false" autocapitalize="characters" autocomplete="off" autocorrect="off" placeholder="Type or paste your matrix"></textarea></div></section>
+</div>
+<div class="col">
+<section><h2>Sequences</h2><div class="seq labels"><span>Sequence</span><span>Reward</span></div><div id="seqs"></div>
+<div class="row actions"><button id="add">+ Add sequence</button><button id="solve">Solve</button></div><p id="error" role="alert"></p></section>
+<section id="result"><h2>Best path</h2><div id="path" aria-live="polite"></div>
+<div class="outcome"><div><div class="label">Best reward</div><div id="reward">–</div></div><ul id="matches" aria-label="Matching sequences"></ul></div></section>
+</div>
+</main>
+<script id="solver" type="text/js-worker">
+onmessage=({data:{m,n,seqs}})=>{
+ const H=m.length,W=m[0].length,used=new Set(),path=[],tok=[],end=Date.now()+10000;
+ const max=seqs.reduce((a,s)=>a+Math.max(0,s.v),0);
+ let best=0,bestPath=[],count=0,late=false;
+ function go(r,c,vert,score){
+  if(late||(++count%5000==0&&Date.now()>end)){late=true;return}
+  path.push([r,c]);tok.push(m[r][c]);used.add(r*W+c);
+  for(const s of seqs){const o=tok.length-s.k.length;if(o>=0&&s.k.every((t,i)=>tok[o+i]===t))score+=s.v}
+  let moved=false;
+  if(path.length<n){
+   if(score+(n-path.length)*max>best)for(let i=0;i<(vert?H:W);i++){
+    const y=vert?i:r,x=vert?c:i;
+    if(!used.has(y*W+x)){moved=true;go(y,x,!vert,score)}
+   }else moved=true;
+  }
+  if(!moved&&score>best){best=score;bestPath=path.slice()}
+  path.pop();tok.pop();used.delete(r*W+c);
+ }
+ for(let c=0;c<W;c++)go(0,c,true,0);
+ postMessage({best,bestPath,late});
+};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const url=URL.createObjectURL(new Blob([$('solver').textContent],{type:'text/javascript'}));
+let worker;
+$('buffer').add(new Option('Select size',''));for(let i=2;i<=12;i++)$('buffer').add(new Option(i,i));
+const parse=()=>$('matrix').value.trim().toUpperCase().split('\n').map(r=>r.trim().split(/\s+/));
+function draw(path=[]){
+ const g=$('mirror'),on=new Set(path.map(p=>p.join())),at={};g.textContent='';
+ $('matrix').value.split('\n').forEach((line,i,all)=>{
+  let c=0;const r=all.slice(0,i).filter(l=>l.trim()).length;
+  for(const part of line.split(/(\s+)/)){
+   if(!part.trim()){g.append(part);continue}
+   const e=document.createElement('span'),key=r+','+c++;e.textContent=part;if(on.has(key))e.className='on';g.append(e);at[key]=e;
+  }
+  g.append('\n');
+ });
+ const pt=p=>{const e=at[p.join()];return[e.offsetLeft+e.offsetWidth/2,e.offsetTop+e.offsetHeight/2]};
+ const lines=path.slice(1).map((p,i)=>{const [x,y]=pt(path[i]),[X,Y]=pt(p),d=Math.hypot(X-x,Y-y),u=(X-x)/d*20,v=(Y-y)/d*20;return `<line x1="${x+u}" y1="${y+v}" x2="${X-u}" y2="${Y-v}"/>`}).join('');
+ g.insertAdjacentHTML('beforeend',`<svg width="1" height="1">${lines}</svg>`);
+ sync();
+}
+function sync(){const t=$('matrix');$('mirror').style.transform=`translate(${-t.scrollLeft}px,${-t.scrollTop}px)`}
+let shown=[];
+function reset(){worker?.terminate();shown=[];$('path').textContent='';$('matches').textContent='';$('reward').textContent='–';$('error').textContent='';draw()}
+function addSeq(k='',v=''){
+ const d=document.createElement('div');d.className='seq';
+ d.innerHTML='<input aria-label="Sequence" placeholder="Tokens" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><input aria-label="Reward" type="number" step="1" placeholder="0"><button aria-label="Remove sequence">×</button>';
+ d.children[0].value=k;d.children[1].value=v;d.children[2].onclick=()=>{d.remove();reset()};$('seqs').append(d);
+}
+function solve(){
+ reset();
+ const m=parse(),bad=t=>!/^[0-9A-Z]{2}$/.test(t),fail=t=>$('error').textContent=t;
+ if(!$('buffer').value)return fail('Select a buffer size.');
+ if(!$('matrix').value.trim())return fail('Enter a code matrix.');
+ if(m.some(r=>r.length!==m[0].length))return fail('Every matrix row needs the same number of tokens.');
+ if(m.flat().some(bad))return fail('Matrix tokens must be 2 letters or digits.');
+ const seqs=[...$('seqs').children].map(d=>({k:d.children[0].value.trim().toUpperCase().split(/\s+/),v:Number(d.children[1].value),raw:d.children[1].value}));
+ if(!seqs.length)return fail('Add at least one sequence.');
+ if(seqs.some(s=>s.k.length<2||s.k.some(bad)))return fail('Each sequence needs 2 or more tokens of 2 letters or digits.');
+ if(seqs.some(s=>s.raw===''||!Number.isInteger(s.v)))return fail('Each reward must be a whole number.');
+ if(new Set(seqs.map(s=>s.k.join(' '))).size<seqs.length)return fail('Each sequence must be unique.');
+ $('path').textContent='Solving…';
+ worker=new Worker(url);
+ worker.onmessage=({data:{best,bestPath,late}})=>{
+  shown=bestPath;const T=bestPath.map(([r,c])=>m[r][c]);
+  $('path').innerHTML=T.length?T.map(t=>`<span>${t}</span>`).join(''):'<span class="label">No path earns a reward</span>';
+  $('reward').textContent=best;
+  for(const s of seqs){
+   const n=T.filter((_,i)=>s.k.every((t,j)=>T[i+j]===t)).length;
+   if(n)$('matches').insertAdjacentHTML('beforeend',`<li><span>${s.k.join(' ')}${n>1?' ×'+n:''}</span><span>${s.v*n}</span></li>`);
+  }
+  if(late)$('error').textContent='Search stopped after 10 seconds. This is the best path found so far.';
+  draw(shown);
+ };
+ worker.postMessage({m,n:+$('buffer').value,seqs});
+}
+$('matrix').addEventListener('scroll',sync);
+// Tokens are 2 letters or digits: uppercase, filter and space them while typing
+function format(el,type,typing){
+ const M='\x01',at=typing?el.selectionStart:-1,v=el.value;
+ let t=at<0?v:v.slice(0,at)+M+v.slice(at);
+ t=t.toUpperCase().replace(/[^0-9A-Z\s\x01]/g,/Paste|Drop/.test(type)?' ':'');
+ const out=t.split('\n').map(line=>{
+  const groups=[];
+  for(const word of line.split(/\s+/).filter(Boolean)){
+   const c=word.indexOf(M),w=word.replace(M,'');
+   let parts=w.length==3&&c==1?[w[0],w.slice(1)]:w.match(/../g)||[];
+   if(w.length%2&&!(w.length==3&&c==1))parts.push(w.slice(-1));
+   let left=c;
+   parts=parts.map(x=>{if(left>=0&&left<=x.length){x=x.slice(0,left)+M+x.slice(left);left=-1}else if(left>=0)left-=x.length;return x});
+   if(!w&&c>=0)parts=[M];
+   groups.push(...parts.filter(x=>x.includes(M)||x.length==2));
+  }
+  return groups.join(' ');
+ }).join('\n');
+ let res=out,pos=res.indexOf(M);res=res.replace(M,'');
+ if(typing&&type.startsWith('insert')&&type!='insertLineBreak'&&/(^|\s)[0-9A-Z]{2}$/.test(res.slice(0,pos))){
+  if(res[pos]===' ')pos++;else if(!res[pos]||res[pos]=='\n'){res=res.slice(0,pos)+' '+res.slice(pos);pos++}
+ }
+ if(res===v)return false;
+ el.value=res;if(typing)el.setSelectionRange(pos,pos);return true;
+}
+const isToken=el=>el.matches('#matrix,[aria-label=Sequence]');
+for(const ev of ['input','compositionend'])document.addEventListener(ev,e=>{if(isToken(e.target)&&!e.isComposing)format(e.target,e.inputType||'insertText',true)},true);
+document.addEventListener('focusout',e=>{if(isToken(e.target)&&format(e.target,'',false))reset()});
+$('add').onclick=()=>{addSeq();reset()};
+$('solve').onclick=solve;
+for(const id of ['buffer','matrix','seqs'])$(id).addEventListener('input',reset);
+addEventListener('resize',()=>draw(shown));
+document.fonts.ready.then(()=>draw(shown));
+addSeq();
+</script></body></html>
